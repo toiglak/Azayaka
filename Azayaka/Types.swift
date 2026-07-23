@@ -28,6 +28,10 @@ enum StreamType: Int {
     case screen, window, systemaudio
 }
 
+enum SettingsTab: String {
+    case video, audio, destination, shortcuts, other
+}
+
 struct GHRelease: Decodable {
     let tag_name: String
 }

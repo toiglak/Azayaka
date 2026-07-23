@@ -35,31 +35,34 @@ struct Preferences: View {
     static let kCountdownSecs   = "countDown"
     static let kSystemRecorder  = "useSystemRecorder"
 
+    @AppStorage("selectedSettingsTab") private var selectedTab: SettingsTab = .video
+
     var body: some View {
         VStack {
-            TabView {
-                VideoSettings().tabItem {
+            TabView(selection: $selectedTab) {
+                VideoSettings().tag(SettingsTab.video).tabItem {
                     Label("Video", systemImage: "rectangle.inset.filled.badge.record")
                 }
 
-                AudioSettings().tabItem {
+                AudioSettings().tag(SettingsTab.audio).tabItem {
                     Label("Audio", systemImage: "waveform")
                 }
 
-                OutputSettings().tabItem {
+                OutputSettings().tag(SettingsTab.destination).tabItem {
                     Label("Destination", systemImage: "folder")
                 }
 
-                ShortcutSettings().tabItem {
+                ShortcutSettings().tag(SettingsTab.shortcuts).tabItem {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
 
-                OtherSettings().tabItem {
+                OtherSettings().tag(SettingsTab.other).tabItem {
                     Label("Other", systemImage: "gearshape")
                 }
             }
         }.frame(width: 350)
     }
+
 
     struct VideoSettings: View {
         @AppStorage(kFrameRate)         private var frameRate: Int = 60
@@ -411,6 +414,11 @@ struct Preferences: View {
 
 extension AppDelegate {
     @objc func openPreferences() {
+        openPreferencesTab(.video)
+    }
+
+    func openPreferencesTab(_ tab: SettingsTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: "selectedSettingsTab")
         NSApp.activate(ignoringOtherApps: true)
         if #available(macOS 14, *) {
             NSApp.mainMenu?.items.first?.submenu?.item(at: 2)?.performAction()
@@ -424,6 +432,7 @@ extension AppDelegate {
         }
     }
 }
+
 
 extension NSMenuItem {
     func performAction() {
