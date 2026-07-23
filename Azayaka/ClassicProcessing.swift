@@ -70,6 +70,26 @@ extension AppDelegate {
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of outputType: SCStreamOutputType) {
         guard (streamType == .systemaudio || !useSystemRecorder) && sampleBuffer.isValid else { return }
 
+        if let writer = vW, writer.status == .failed {
+            print("AVAssetWriter failed during capture: ".local + (writer.error?.localizedDescription ?? "unknown error"))
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, self.stream != nil else { return }
+                if let error = writer.error {
+                    self.alertRecordingFailure(error)
+                }
+                self.stopRecording(withError: true)
+            }
+            return
+        }
+
+        if streamType != .systemaudio {
+            if vW != nil && vW?.status == .writing, startTime == nil {
+                startTime = Date.now
+                vW.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            }
+            guard startTime != nil else { return }
+        }
+
         switch outputType {
             case .screen:
                 if screen == nil && window == nil { break }
@@ -78,15 +98,12 @@ extension AppDelegate {
                 guard let statusRawValue = attachments[SCStreamFrameInfo.status] as? Int,
                       let status = SCFrameStatus(rawValue: statusRawValue),
                       status == .complete else { return }
-                
-                if vW != nil && vW?.status == .writing, startTime == nil {
-                    startTime = Date.now
-                    vW.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-                }
-                if vwInput.isReadyForMoreMediaData {
+
+                if vwInput != nil && vwInput.isReadyForMoreMediaData {
                     vwInput.append(sampleBuffer)
                 }
                 break
+
             case .audio:
                 if streamType == .systemaudio { // write directly to file if not video recording
                     guard let samples = sampleBuffer.asPCMBuffer else { return }
