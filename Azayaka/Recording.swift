@@ -22,7 +22,14 @@ extension AppDelegate {
             default: return // if we don't even know what to record I don't think we should even try
         }
 
+        if !validateOutputDirectory() {
+            streamType = nil
+            allowShortcuts(true)
+            return
+        }
+
         statusItem.menu = nil
+
         updateAudioSettings()
 
         // filter content
@@ -283,7 +290,30 @@ extension AppDelegate {
             self.allowShortcuts(true)
         }
     }
+
+    func validateOutputDirectory() -> Bool {
+        let saveDirectory = ud.string(forKey: Preferences.kSaveDirectory)
+        if getOutputDirectoryStatus(path: saveDirectory) == .valid {
+            return true
+        }
+
+        let folderName = (saveDirectory != nil && !saveDirectory!.isEmpty) ? URL(fileURLWithPath: saveDirectory!).lastPathComponent : ""
+        let alert = NSAlert()
+        alert.messageText = "Output directory issue!".local
+        alert.informativeText = folderName.isEmpty
+            ? "There is an issue with the output directory. Please select a valid output directory in Preferences.".local
+            : String(format: "The output directory “%@” could not be accessed. It may have been moved, removed, or is invalid.\n\nPlease select a valid output directory in Preferences.".local, folderName)
+        alert.addButton(withTitle: "Open Preferences".local)
+        alert.addButton(withTitle: "Cancel".local)
+        alert.alertStyle = .warning
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            openPreferencesTab(.destination)
+        }
+        return false
+    }
 }
+
 
 extension NSScreen {
     var displayID: CGDirectDisplayID? {
