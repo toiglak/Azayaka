@@ -109,6 +109,23 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             Task { await updateAvailableContent(buildMenu: true) }
         }
 
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification,
+            object: nil,
+            queue: OperationQueue.main
+        ) { [weak self] _ in
+            self?.stopRecording()
+        }
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: OperationQueue.main
+        ) { [weak self] _ in
+            self?.stopRecording()
+        }
+
+
         #if !DEBUG // no point in checking for updates if we're not on a release
         if ud.bool(forKey: Preferences.kUpdateCheck) {
             UpdateHandler.checkForUpdates()
