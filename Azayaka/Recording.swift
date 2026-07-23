@@ -11,9 +11,9 @@ import KeyboardShortcuts
 
 extension AppDelegate {
     @objc func prepRecord(_ sender: NSMenuItem) {
-        guard availableContent != nil else { print("no available content?"); allowShortcuts(true); return }
-        screen = availableContent!.displays.first(where: { sender.title == $0.displayID.description })
-        window = availableContent!.windows.first(where: { sender.title == $0.windowID.description })
+        guard let availableContent = availableContent else { print("no available content?"); allowShortcuts(true); return }
+        screen = availableContent.displays.first(where: { sender.title == $0.displayID.description })
+        window = availableContent.windows.first(where: { sender.title == $0.windowID.description })
 
         switch (sender.identifier?.rawValue) {
             case "window":  streamType = .window
@@ -35,13 +35,16 @@ extension AppDelegate {
         // filter content
         let contentFilter: SCContentFilter?
         if streamType == .window {
-            contentFilter = SCContentFilter(desktopIndependentWindow: window!)
+            guard let window = window else { allowShortcuts(true); return }
+            contentFilter = SCContentFilter(desktopIndependentWindow: window)
         } else {
-            let excluded = availableContent?.applications.filter { app in
+            let excluded = availableContent.applications.filter { app in
                 Bundle.main.bundleIdentifier == app.bundleIdentifier && ud.bool(forKey: Preferences.kHideSelf)
             }
-            contentFilter = SCContentFilter(display: screen ?? availableContent!.displays.first!, excludingApplications: excluded ?? [], exceptingWindows: [])
+            guard let targetDisplay = screen ?? availableContent.displays.first else { allowShortcuts(true); return }
+            contentFilter = SCContentFilter(display: targetDisplay, excludingApplications: excluded, exceptingWindows: [])
         }
+
 
         // count down and start setting up recording
         let countdown = ud.integer(forKey: Preferences.kCountdownSecs)
@@ -100,11 +103,12 @@ extension AppDelegate {
                         : NSScreen.main?.backingScaleFactor)
                     ?? 1)
                 conf.width = streamType == .screen
-                    ? availableContent!.displays[0].width*scale
-                    : Int( (window?.frame.width)!*CGFloat(scale) )
+                    ? (screen?.width ?? availableContent?.displays.first?.width ?? 1920)*scale
+                    : Int((window?.frame.width ?? 1920)*CGFloat(scale))
                 conf.height = streamType == .screen
-                    ? availableContent!.displays[0].height*scale
-                    : Int( (window?.frame.height)!*CGFloat(scale) )
+                    ? (screen?.height ?? availableContent?.displays.first?.height ?? 1080)*scale
+                    : Int((window?.frame.height ?? 1080)*CGFloat(scale))
+
             }
         }
 

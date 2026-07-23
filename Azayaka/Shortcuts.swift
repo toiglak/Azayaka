@@ -39,9 +39,13 @@ final class AppState: ObservableObject {
             if type == "display" {
                 if let currentDisplayID = appDelegate.getScreenWithMouse()?.displayID { // use display with mouse on it
                     menuItem.title = currentDisplayID.description
-                } else { // fall back to first available display
-                    menuItem.title = (appDelegate.availableContent!.displays.first?.displayID.description)!
+                } else if let firstDisplayID = appDelegate.availableContent?.displays.first?.displayID.description { // fall back to first available display
+                    menuItem.title = firstDisplayID
+                } else {
+                    appDelegate.allowShortcuts(true)
+                    return
                 }
+
             } else if type == "window" {
                 if let windowID = await appDelegate.getFocusedWindowID() {
                     menuItem.title = windowID.description
@@ -89,10 +93,12 @@ extension AppDelegate {
     }
 
     func getValidWindows(frontOnly: Bool) -> [SCWindow] {
+        guard let availableContent = availableContent else { return [] }
         let frontAppId = frontOnly ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil
         // in sonoma, there is a new new purple thing overlaying the traffic lights, I don't really want this to show up.
         // its title is simply "Window", but its bundle id is the same as the parent, so this seems like a strange bodge..
-        return availableContent!.windows.filter {
+        return availableContent.windows.filter {
+
             guard let app = $0.owningApplication,
                 let title = $0.title, !title.isEmpty else {
                 return false

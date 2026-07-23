@@ -137,36 +137,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
         do {
             availableContent = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         } catch {
-            let infoMenu = NSMenu()
-            let infoItem = NSMenuItem()
-            switch error {
-                case SCStreamError.userDeclined:
-                    infoItem.title = "Azayaka requires screen recording permissions.".local
-                    infoItem.target = self
-                    infoItem.action = #selector(openScreenCapturePermissions)
-                default:
-                    print("Failed to fetch available content: ".local, error.localizedDescription)
-                infoItem.attributedTitle = NSAttributedString(string: String(format: "Failed to fetch available content:\n%@".local, error.localizedDescription))
+            availableContent = nil
+            print("Failed to fetch available content: ".local, error.localizedDescription)
+            DispatchQueue.main.async {
+                if buildMenu {
+                    self.createMenu()
+                }
             }
-
-
-            infoMenu.addItem(infoItem)
-            infoMenu.addItem(NSMenuItem.separator())
-            infoMenu.addItem(NSMenuItem(title: "Preferences…".local, action: #selector(openPreferences), keyEquivalent: ","))
-            infoMenu.addItem(NSMenuItem(title: "Quit Azayaka".local, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-            statusItem.menu = infoMenu
             return false
         }
-        assert(self.availableContent?.displays.isEmpty != nil, "There needs to be at least one display connected".local)
         DispatchQueue.main.async {
             if buildMenu {
                 self.createMenu()
             }
             self.refreshWindows(frontOnly: self.ud.bool(forKey: Preferences.kFrontApp))
-            // ask to just refresh the windows list instead of rebuilding it all
         }
         return true
     }
+
 
     @objc func openScreenCapturePermissions() {
         if !CGRequestScreenCaptureAccess() {

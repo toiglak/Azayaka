@@ -14,10 +14,24 @@ extension AppDelegate: NSMenuDelegate {
         menu.removeAllItems()
         menu.delegate = self
 
+        guard let availableContent = availableContent else {
+            if streamType == nil { // not recording
+                let infoItem = NSMenuItem(title: "Azayaka requires screen recording permissions.".local, action: #selector(openScreenCapturePermissions), keyEquivalent: "")
+                infoItem.target = self
+                menu.addItem(infoItem)
+                addMenuFooter(toMenu: menu)
+                statusItem.menu = menu
+                Task { await updateAvailableContent(buildMenu: true) }
+            }
+            return
+        }
+
         if streamType != nil { // recording?
+
             var typeText = ""
             if screen != nil {
-                let fallbackName = String(format: "Display %lld".local, (availableContent?.displays.firstIndex(where: { $0.displayID == screen?.displayID }) ?? -1)+1)
+                let fallbackName = String(format: "Display %lld".local, (availableContent.displays.firstIndex(where: { $0.displayID == screen?.displayID }) ?? -1)+1)
+
                 typeText = NSScreen.screens.first(where: { $0.displayID == screen?.displayID })?.localizedName ?? fallbackName
             } else if window != nil {
                 typeText = window?.owningApplication?.applicationName.uppercased() ?? "A window".local
@@ -46,7 +60,8 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(NSMenuItem.separator())
             menu.addItem(header("Displays".local))
 
-            for (i, display) in availableContent!.displays.enumerated() {
+            for (i, display) in availableContent.displays.enumerated() {
+
                 let screenName = NSScreen.screens.first(where: { $0.displayID == display.displayID })?.localizedName ?? String(format: "Display %lld".local, "\(i+1)")
                 let displayItem = NSMenuItem(title: "Unknown Display".local, action: #selector(prepRecord), keyEquivalent: "")
                 let displayName = screenName + (display.displayID == CGMainDisplayID() ? " (Main)".local : "") + " "
