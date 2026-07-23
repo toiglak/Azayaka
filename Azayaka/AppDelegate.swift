@@ -142,11 +142,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             switch error {
                 case SCStreamError.userDeclined:
                     infoItem.title = "Azayaka requires screen recording permissions.".local
-                    requestPermissions()
+                    infoItem.target = self
+                    infoItem.action = #selector(openScreenCapturePermissions)
                 default:
                     print("Failed to fetch available content: ".local, error.localizedDescription)
                 infoItem.attributedTitle = NSAttributedString(string: String(format: "Failed to fetch available content:\n%@".local, error.localizedDescription))
             }
+
+
             infoMenu.addItem(infoItem)
             infoMenu.addItem(NSMenuItem.separator())
             infoMenu.addItem(NSMenuItem(title: "Preferences…".local, action: #selector(openPreferences), keyEquivalent: ","))
@@ -165,25 +168,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
         return true
     }
 
-    func requestPermissions() {
-        allowShortcuts(false)
-        DispatchQueue.main.async {
-            let alert = NSAlert()
-            alert.messageText = "Azayaka needs permissions!".local
-            alert.informativeText = "Azayaka needs screen recording permissions, even if you only intend on recording audio.".local
-            alert.addButton(withTitle: "Open Settings".local)
-            alert.addButton(withTitle: "Okay".local)
-            alert.addButton(withTitle: "No thanks, quit".local)
-            alert.alertStyle = .informational
-            switch(alert.runModal()) {
-                case .alertFirstButtonReturn:
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
-                case .alertThirdButtonReturn: NSApp.terminate(self)
-                default: return
-            }
-            self.allowShortcuts(true)
+    @objc func openScreenCapturePermissions() {
+        if !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
         }
     }
+
+
 
     func copyToClipboard(_ content: [any NSPasteboardWriting]) {
         NSPasteboard.general.clearContents()
