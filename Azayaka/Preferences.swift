@@ -260,11 +260,10 @@ struct Preferences: View {
                     }.padding(10).frame(maxWidth: .infinity)
                 }.padding([.top, .leading, .trailing], 10)
                 GroupBox {
-                    VStack(spacing: 15) {
-                        VStack(spacing: 2) {
+                    VStack(spacing: 12) {
+                        VStack(spacing: 8) {
                             Button("Select output directory", action: updateOutputDirectory)
-                            Text(String(format: "Currently set to \"%@\"".local, (saveDirectory != nil) ? URL(fileURLWithPath: saveDirectory!).lastPathComponent : "an unknown path - please set a new one"))
-                                .font(.subheadline).foregroundColor(Color.gray)
+                            outputDirectoryStatusView
                         }
                         VStack {
                             Toggle(isOn: $autoClipboard) {
@@ -279,6 +278,59 @@ struct Preferences: View {
                 }
             }
         }
+
+        @ViewBuilder
+        private var outputDirectoryStatusView: some View {
+            let status = getOutputDirectoryStatus(path: saveDirectory)
+            let folderName = (saveDirectory != nil && !saveDirectory!.isEmpty) ? URL(fileURLWithPath: saveDirectory!).lastPathComponent : ""
+            switch status {
+            case .valid:
+                VStack(spacing: 3) {
+                    Text(String(format: "Currently set to \"%@\"".local, folderName))
+                        .font(.subheadline).foregroundColor(Color.gray)
+                    if let path = saveDirectory, !path.isEmpty {
+                        Text(path)
+                            .font(.caption).foregroundColor(Color.gray.opacity(0.8))
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                .help(saveDirectory!)
+            case .invalid:
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundColor(.yellow)
+                        .imageScale(.medium)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Output directory missing or moved".local)
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                            .foregroundColor(.red)
+                        if let path = saveDirectory, !path.isEmpty {
+                            Text(String(format: "Path: %@".local, path))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(2)
+                                .truncationMode(.middle)
+                        }
+                        Text("Please select a new destination folder.".local)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.red.opacity(0.08))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.red.opacity(0.2), lineWidth: 1)
+                )
+                .help(Text(String(format: "Target path: %@".local, saveDirectory ?? "None".local)))
+            }
+        }
+
 
         func getFileNameLength(_ fileName: String) -> Int {
             return fileName.replacingOccurrences(of: "%t", with: dateFormatter.string(from: Date())).count

@@ -32,6 +32,24 @@ enum SettingsTab: String {
     case video, audio, destination, shortcuts, other
 }
 
+enum OutputDirectoryStatus {
+    case valid
+    case invalid
+}
+
+func getOutputDirectoryStatus(path: String?) -> OutputDirectoryStatus {
+    guard let path = path, !path.isEmpty else {
+        return .invalid
+    }
+    var isDir: ObjCBool = false
+    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+    if exists && isDir.boolValue && FileManager.default.isWritableFile(atPath: path) {
+        return .valid
+    }
+    return .invalid
+}
+
+
 struct GHRelease: Decodable {
     let tag_name: String
 }
