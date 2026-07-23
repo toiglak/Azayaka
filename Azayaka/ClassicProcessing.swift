@@ -16,6 +16,8 @@ extension AppDelegate {
         startTime = nil
 
         vW = try? AVAssetWriter.init(outputURL: URL(fileURLWithPath: filePath), fileType: fileType)
+        vW?.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
+
         let fpsMultiplier: Double = Double(ud.integer(forKey: Preferences.kFrameRate))/8
         let encoderMultiplier: Double = encoder == .hevc ? 0.5 : 0.9
         let targetBitrate = (Double(conf.width) * Double(conf.height) * fpsMultiplier * encoderMultiplier * ud.double(forKey: Preferences.kVideoQuality))
