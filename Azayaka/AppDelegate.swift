@@ -111,6 +111,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             Task { await updateAvailableContent(buildMenu: true) }
         }
 
+        NotificationCenter.default.addObserver( // refresh content when user returns to app (e.g. after granting permissions)
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: OperationQueue.main
+        ) { [self] _ -> Void in
+            if availableContent == nil {
+                Task { await updateAvailableContent(buildMenu: true) }
+            }
+        }
+
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willPowerOffNotification,
             object: nil,
@@ -160,7 +170,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
 
     @objc func openScreenCapturePermissions() {
         if !CGRequestScreenCaptureAccess() {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                NSWorkspace.shared.open(url)
+            }
+        } else {
+            Task { await updateAvailableContent(buildMenu: true) }
         }
     }
 

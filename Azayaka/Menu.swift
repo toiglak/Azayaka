@@ -21,7 +21,6 @@ extension AppDelegate: NSMenuDelegate {
                 menu.addItem(infoItem)
                 addMenuFooter(toMenu: menu)
                 statusItem?.menu = menu
-                Task { await updateAvailableContent(buildMenu: true) }
             }
             return
         }
