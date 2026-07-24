@@ -11,30 +11,23 @@ import ScreenCaptureKit
 
 extension AppDelegate: SCRecordingOutputDelegate {
     func initVideo(conf: SCStreamConfiguration) -> Bool { // returns "success?"
-        var encoder: AVVideoCodecType!
-        switch (ud.string(forKey: Preferences.kEncoder)) {
-            case Encoder.h264.rawValue: encoder = .h264
-            case Encoder.h265.rawValue: encoder = .hevc
-        default: assertionFailure("unknown video encoder while setting video settings: ".local + (ud.string(forKey: Preferences.kEncoder) ?? "[no defaults]".local))
-        }
-        var fileType: AVFileType!
-        let fileEnding = ud.string(forKey: Preferences.kVideoFormat) ?? "unknown"
-        switch fileEnding {
-            case VideoFormat.mov.rawValue: fileType = AVFileType.mov
-            case VideoFormat.mp4.rawValue: fileType = AVFileType.mp4
-            default: assertionFailure("loaded unknown video format: \(fileEnding)".local)
-        }
-        filePath = "\(getFilePath()).\(fileEnding)"
+        let encoder: AVVideoCodecType = (ud.string(forKey: Preferences.kEncoder) == Encoder.h265.rawValue) ? .hevc : .h264
+        let fileEnding = ud.string(forKey: Preferences.kVideoFormat) ?? "mp4"
+        let fileType: AVFileType = (fileEnding == VideoFormat.mov.rawValue) ? .mov : .mp4
+        
+        let path = "\(getFilePath()).\(fileEnding)"
+        filePath = path
         useSystemRecorder = ud.bool(forKey: Preferences.kSystemRecorder)
         if #available(macOS 15.0, *), useSystemRecorder { // sequoia+, write using SCK if desired
             let output = SCRecordingOutputConfiguration()
-            output.outputURL = URL(fileURLWithPath: filePath)
+            output.outputURL = URL(fileURLWithPath: path)
             output.outputFileType = fileType
             output.videoCodecType = encoder
 
-            recordingOutput = SCRecordingOutput(configuration: output, delegate: self)
+            let recOutput = SCRecordingOutput(configuration: output, delegate: self)
+            recordingOutput = recOutput
             do {
-                try stream?.addRecordingOutput(recordingOutput as! SCRecordingOutput)
+                try stream?.addRecordingOutput(recOutput)
             } catch {
                 alertRecordingFailure(error)
                 stream = nil
@@ -42,7 +35,7 @@ extension AppDelegate: SCRecordingOutputDelegate {
                 return false
             }
         } else { // ventura & sonoma, always write using AVAssetWriter
-            initClassicRecorder(conf: conf, encoder: encoder, filePath: filePath, fileType: fileType!)
+            initClassicRecorder(conf: conf, encoder: encoder, filePath: path, fileType: fileType)
         }
         return true
     }
@@ -51,7 +44,7 @@ extension AppDelegate: SCRecordingOutputDelegate {
         vwInput?.markAsFinished()
         awInput?.markAsFinished()
         if recordMic {
-            micInput.markAsFinished()
+            micInput?.markAsFinished()
             if #unavailable(macOS 15) {
                 audioEngine.inputNode.removeTap(onBus: 0)
                 audioEngine.stop()

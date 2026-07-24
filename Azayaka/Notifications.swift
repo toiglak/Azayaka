@@ -29,7 +29,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
                         intentIdentifiers: [])
                     un.setNotificationCategories([notificationCategory])
                 } else {
-                    content.body = String(format: "File saved to folder: %@".local, ud.string(forKey: Preferences.kSaveDirectory)!)
+                    content.body = String(format: "File saved to folder: %@".local, ud.string(forKey: Preferences.kSaveDirectory) ?? "")
                 }
                 content.sound = UNNotificationSound.default
                 content.categoryIdentifier = "recordingFinished"

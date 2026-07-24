@@ -30,26 +30,29 @@ extension AppDelegate {
                 AVVideoExpectedSourceFrameRateKey: ud.integer(forKey: Preferences.kFrameRate)
             ] as [String : Any]
         ]
-        vwInput = AVAssetWriterInput(mediaType: AVMediaType.video, outputSettings: videoSettings)
-        awInput = AVAssetWriterInput(mediaType: AVMediaType.audio, outputSettings: audioSettings)
-        vwInput.expectsMediaDataInRealTime = true
-        awInput.expectsMediaDataInRealTime = true
+        let vwIn = AVAssetWriterInput(mediaType: AVMediaType.video, outputSettings: videoSettings)
+        let awIn = AVAssetWriterInput(mediaType: AVMediaType.audio, outputSettings: audioSettings)
+        vwIn.expectsMediaDataInRealTime = true
+        awIn.expectsMediaDataInRealTime = true
+        self.vwInput = vwIn
+        self.awInput = awIn
         
-        if vW.canAdd(vwInput) {
-            vW.add(vwInput)
+        if let writer = vW, writer.canAdd(vwIn) {
+            writer.add(vwIn)
         }
         
-        if vW.canAdd(awInput) {
-            vW.add(awInput)
+        if let writer = vW, writer.canAdd(awIn) {
+            writer.add(awIn)
         }
         
         recordMic = ud.bool(forKey: Preferences.kRecordMic)
         if recordMic {
-            micInput = AVAssetWriterInput(mediaType: AVMediaType.audio, outputSettings: audioSettings)
-            micInput.expectsMediaDataInRealTime = true
+            let micIn = AVAssetWriterInput(mediaType: AVMediaType.audio, outputSettings: audioSettings)
+            micIn.expectsMediaDataInRealTime = true
+            self.micInput = micIn
             
-            if vW.canAdd(micInput) {
-                vW.add(micInput)
+            if let writer = vW, writer.canAdd(micIn) {
+                writer.add(micIn)
             }
         }
 
@@ -57,14 +60,14 @@ extension AppDelegate {
         if #unavailable(macOS 15), recordMic {
             let input = audioEngine.inputNode
             input.installTap(onBus: 0, bufferSize: 1024, format: input.inputFormat(forBus: 0)) { [self] (buffer, time) in
-                if micInput.isReadyForMoreMediaData && startTime != nil {
-                    micInput.append(buffer.asSampleBuffer!)
+                if let micInput = micInput, micInput.isReadyForMoreMediaData, startTime != nil, let sampleBuf = buffer.asSampleBuffer {
+                    micInput.append(sampleBuf)
                 }
             }
-            try! audioEngine.start()
+            try? audioEngine.start()
         }
 
-        vW.startWriting()
+        vW?.startWriting()
     }
     
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of outputType: SCStreamOutputType) {
@@ -85,7 +88,7 @@ extension AppDelegate {
         if streamType != .systemaudio {
             if vW != nil && vW?.status == .writing, startTime == nil {
                 startTime = Date.now
-                vW.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                vW?.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
             }
             guard startTime != nil else { return }
         }
@@ -99,7 +102,7 @@ extension AppDelegate {
                       let status = SCFrameStatus(rawValue: statusRawValue),
                       status == .complete else { return }
 
-                if vwInput != nil && vwInput.isReadyForMoreMediaData {
+                if let vwInput = vwInput, vwInput.isReadyForMoreMediaData {
                     vwInput.append(sampleBuffer)
                 }
                 break
@@ -108,17 +111,17 @@ extension AppDelegate {
                 if streamType == .systemaudio { // write directly to file if not video recording
                     guard let samples = sampleBuffer.asPCMBuffer else { return }
                     do {
-                        try audioFile!.write(from: samples)
+                        try audioFile?.write(from: samples)
                     }
                     catch { assertionFailure("audio file writing issue".local) }
                 } else { // otherwise send the audio data to AVAssetWriter
-                    if (awInput != nil) && awInput.isReadyForMoreMediaData {
+                    if let awInput = awInput, awInput.isReadyForMoreMediaData {
                         awInput.append(sampleBuffer)
                     }
                 }
             case .microphone: // only available on sequoia - older versions will use AVAudioEngine
                 if streamType != .systemaudio {
-                    if (micInput != nil) && micInput.isReadyForMoreMediaData {
+                    if let micInput = micInput, micInput.isReadyForMoreMediaData {
                         micInput.append(sampleBuffer)
                     }
                 }
@@ -179,8 +182,8 @@ extension AVAudioPCMBuffer {
             sampleBufferOut: &sampleBuffer
         ) == noErr else { return nil }
 
-        guard CMSampleBufferSetDataBufferFromAudioBufferList(
-            sampleBuffer!,
+        guard let sBuf = sampleBuffer, CMSampleBufferSetDataBufferFromAudioBufferList(
+            sBuf,
             blockBufferAllocator: kCFAllocatorDefault,
             blockBufferMemoryAllocator: kCFAllocatorDefault,
             flags: 0,

@@ -28,7 +28,7 @@ extension AppDelegate {
             return
         }
 
-        statusItem.menu = nil
+        statusItem?.menu = nil
 
         updateAudioSettings()
 
@@ -53,7 +53,7 @@ extension AppDelegate {
             cdMenu.addItem(NSMenuItemWithIcon(icon: "chevron.forward.2", title: "Skip countdown".local, action: #selector(skipCountdown)))
             cdMenu.addItem(NSMenuItemWithIcon(icon: "xmark", title: "Cancel".local, action: #selector(stopCountdown)))
             addMenuFooter(toMenu: cdMenu)
-            statusItem.menu = cdMenu
+            statusItem?.menu = cdMenu
         }
         allowShortcuts(true)
         Task {
@@ -70,7 +70,8 @@ extension AppDelegate {
                     return
                 }
             }
-            await record(audioOnly: streamType == .systemaudio, filter: contentFilter!)
+            guard let filter = contentFilter else { stopRecording(withError: true); return }
+            await record(audioOnly: streamType == .systemaudio, filter: filter)
         }
     }
 
@@ -99,7 +100,7 @@ extension AppDelegate {
                 // it seems windows are available on all displays, and there's no way to get a window's display
                 let scale = Int(
                     (screen != nil
-                        ? NSScreen.screens.first(where: { $0.displayID == screen?.displayID })!.backingScaleFactor
+                        ? NSScreen.screens.first(where: { $0.displayID == screen?.displayID })?.backingScaleFactor
                         : NSScreen.main?.backingScaleFactor)
                     ?? 1)
                 conf.width = streamType == .screen
@@ -116,11 +117,12 @@ extension AppDelegate {
         conf.minimumFrameInterval = await CMTime(value: 1, timescale: audioOnly ? CMTimeScale.max : CMTimeScale(ud.integer(forKey: Preferences.kFrameRate)))
         conf.showsCursor = await ud.bool(forKey: Preferences.kShowMouse)
         conf.capturesAudio = true
-        conf.sampleRate = audioSettings["AVSampleRateKey"] as! Int
-        conf.channelCount = audioSettings["AVNumberOfChannelsKey"] as! Int
+        conf.sampleRate = (audioSettings["AVSampleRateKey"] as? Int) ?? 48000
+        conf.channelCount = (audioSettings["AVNumberOfChannelsKey"] as? Int) ?? 2
 
         stream = SCStream(filter: filter, configuration: conf, delegate: self)
         startRecording: do {
+            guard let stream = stream else { break startRecording }
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .global())
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: .global())
             if #available(macOS 15.0, *), conf.captureMicrophone {
@@ -148,11 +150,11 @@ extension AppDelegate {
 
     @objc func stopRecording(withError: Bool = false) {
         DispatchQueue.main.async { [self] in
-            statusItem.menu = nil
+            statusItem?.menu = nil
 
-            if stream != nil {
+            if let stream = stream {
                 stream.stopCapture()
-                stream = nil
+                self.stream = nil
             }
 
             if useSystemRecorder {
@@ -176,7 +178,9 @@ extension AppDelegate {
             if !withError {
                 allowShortcuts(true)
                 sendRecordingFinishedNotification()
-                copyToClipboard([NSURL(fileURLWithPath: filePath)])
+                if let filePath = filePath {
+                    copyToClipboard([NSURL(fileURLWithPath: filePath)])
+                }
             }
         }
     }
@@ -210,18 +214,20 @@ extension AppDelegate {
         default: assertionFailure("loaded unknown audio format: ".local + fileEnding)
         }
         filePath = "\(getFilePath()).\(fileEnding)"
-        do {
-            audioFile = try AVAudioFile(forWriting: URL(fileURLWithPath: filePath), settings: audioSettings, commonFormat: .pcmFormatFloat32, interleaved: false)
-        } catch {
-            DispatchQueue.main.async {
-                let alert = NSAlert()
-                alert.messageText = "Couldn't initialise the audio file!".local
-                alert.informativeText = error.localizedDescription
-                alert.addButton(withTitle: "Okay".local)
-                alert.alertStyle = .critical
-                alert.runModal()
+        if let filePath = filePath {
+            do {
+                audioFile = try AVAudioFile(forWriting: URL(fileURLWithPath: filePath), settings: audioSettings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            } catch {
+                DispatchQueue.main.async {
+                    let alert = NSAlert()
+                    alert.messageText = "Couldn't initialise the audio file!".local
+                    alert.informativeText = error.localizedDescription
+                    alert.addButton(withTitle: "Okay".local)
+                    alert.alertStyle = .critical
+                    alert.runModal()
+                }
+                throw error
             }
-            throw error
         }
     }
 
@@ -229,21 +235,23 @@ extension AppDelegate {
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "y-MM-dd HH.mm.ss"
         var fileName = ud.string(forKey: Preferences.kFileName)
-        if fileName == nil || fileName!.isEmpty {
+        if fileName == nil || fileName?.isEmpty == true {
             fileName = "Recording at %t".local
         }
         // bit of a magic number but worst case ".flac" is 5 characters on top of this..
-        let fileNameWithDates = fileName!.replacingOccurrences(of: "%t", with: dateFormatter.string(from: Date())).prefix(Int(NAME_MAX) - 5)
+        let fileNameWithDates = (fileName ?? "Recording at %t".local).replacingOccurrences(of: "%t", with: dateFormatter.string(from: Date())).prefix(Int(NAME_MAX) - 5)
 
-        let saveDirectory = ud.string(forKey: Preferences.kSaveDirectory)
+        guard let saveDirectory = ud.string(forKey: Preferences.kSaveDirectory), !saveDirectory.isEmpty else {
+            return ""
+        }
         // ensure the destination folder exists
         do {
-            try FileManager.default.createDirectory(atPath: saveDirectory!, withIntermediateDirectories: true, attributes: nil)
+            try FileManager.default.createDirectory(atPath: saveDirectory, withIntermediateDirectories: true, attributes: nil)
         } catch {
             print("Failed to create destination folder: ".local + error.localizedDescription)
         }
 
-        return saveDirectory! + "/" + fileNameWithDates
+        return saveDirectory + "/" + fileNameWithDates
     }
 
     func getRecordingLength() -> String {
@@ -271,7 +279,9 @@ extension AppDelegate {
             do {
                 if let filePath = filePath {
                     let fileAttr = try FileManager.default.attributesOfItem(atPath: filePath)
-                    return byteFormat.string(fromByteCount: fileAttr[FileAttributeKey.size] as! Int64)
+                    if let size = fileAttr[FileAttributeKey.size] as? Int64 {
+                        return byteFormat.string(fromByteCount: size)
+                    }
                 }
             } catch {
                 print(String(format: "failed to fetch file for size indicator: %@".local, error.localizedDescription))
@@ -301,7 +311,12 @@ extension AppDelegate {
             return true
         }
 
-        let folderName = (saveDirectory != nil && !saveDirectory!.isEmpty) ? URL(fileURLWithPath: saveDirectory!).lastPathComponent : ""
+        let folderName: String
+        if let saveDirectory = saveDirectory, !saveDirectory.isEmpty {
+            folderName = URL(fileURLWithPath: saveDirectory).lastPathComponent
+        } else {
+            folderName = ""
+        }
         let alert = NSAlert()
         alert.messageText = "Output directory issue!".local
         alert.informativeText = folderName.isEmpty

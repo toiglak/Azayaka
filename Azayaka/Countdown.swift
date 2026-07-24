@@ -11,7 +11,7 @@ class CountdownManager: ObservableObject {
     @Published var countdown: Int = 0
     static let shared = CountdownManager()
     private var countdownWindow: NSWindow?
-    var timer: DispatchSourceTimer!
+    var timer: DispatchSourceTimer?
     private var continuation: CheckedContinuation<Bool, Never>?
 
     @MainActor
@@ -33,9 +33,9 @@ class CountdownManager: ObservableObject {
             let countdownView = NSHostingView(rootView: CountdownView().environmentObject(self))
             countdownWindow?.contentView = countdownView
             if let countdownWindow = countdownWindow { countdownWindow.orderFrontRegardless() }
-            timer = DispatchSource.makeTimerSource()
-            timer.schedule(deadline: .now() + 1, repeating: 1.0)
-            timer.setEventHandler {
+            let t = DispatchSource.makeTimerSource()
+            t.schedule(deadline: .now() + 1, repeating: 1.0)
+            t.setEventHandler {
                 Task { @MainActor in
                     self.countdown -= 1
                     if self.countdown < 1 {
@@ -43,12 +43,13 @@ class CountdownManager: ObservableObject {
                     }
                 }
             }
-            timer.resume()
+            t.resume()
+            timer = t
         }
     }
 
     @objc func finishCountdown(startRecording: Bool = false) {
-        timer.cancel()
+        timer?.cancel()
         countdownWindow?.close()
         countdownWindow = nil
         timer = nil

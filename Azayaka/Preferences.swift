@@ -294,7 +294,7 @@ struct Preferences: View {
                             .lineLimit(1).truncationMode(.middle)
                     }
                 }
-                .help(saveDirectory!)
+                .help(saveDirectory ?? "")
             case .invalid:
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")

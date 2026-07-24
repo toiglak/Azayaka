@@ -20,7 +20,7 @@ extension AppDelegate: NSMenuDelegate {
                 infoItem.target = self
                 menu.addItem(infoItem)
                 addMenuFooter(toMenu: menu)
-                statusItem.menu = menu
+                statusItem?.menu = menu
                 Task { await updateAvailableContent(buildMenu: true) }
             }
             return
@@ -46,10 +46,11 @@ extension AppDelegate: NSMenuDelegate {
 
             // while recording, keep a timer which updates the menu's stats
             updateTimer?.invalidate()
-            updateTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
                 self.updateMenu()
             }
-            RunLoop.current.add(updateTimer!, forMode: .common) // required to have the menu update while open
+            updateTimer = timer
+            RunLoop.current.add(timer, forMode: .common) // required to have the menu update while open
             updateTimer?.fire()
         } else {
             menu.addItem(header("Audio-only".local))
@@ -88,7 +89,7 @@ extension AppDelegate: NSMenuDelegate {
         }
 
         addMenuFooter(toMenu: menu)
-        statusItem.menu = menu
+        statusItem?.menu = menu
     }
 
     func updateMenu() {
@@ -222,7 +223,7 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func updateIcon() {
-        if let button = statusItem.button {
+        if let button = statusItem?.button {
             let iconView = NSHostingView(rootView: MenuBar(recordingStatus: self.streamType != nil, recordingLength: getRecordingLength()))
             iconView.frame = NSRect(x: 0, y: 1, width: self.streamType != nil ? 72 : 33, height: 20)
             button.subviews = [iconView]
@@ -232,7 +233,9 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     @objc func openUpdatePage() {
-        NSWorkspace.shared.open(URL(string: UpdateHandler.updateURL)!)
+        if let urlStr = UpdateHandler.updateURL, let url = URL(string: urlStr) {
+            NSWorkspace.shared.open(url)
+        }
     }
 }
 

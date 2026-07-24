@@ -27,10 +27,10 @@ struct Azayaka: App {
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOutput {
-    var stream: SCStream!
-    var filePath: String!
+    var stream: SCStream?
+    var filePath: String?
     var audioFile: AVAudioFile?
-    var audioSettings: [String : Any]!
+    var audioSettings: [String : Any] = [:]
     var availableContent: SCShareableContent?
     var updateTimer: Timer?
     var recordMic = false
@@ -41,7 +41,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
 
     let excludedWindows = ["com.apple.dock", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.systemuiserver", "com.apple.WindowManager", "dev.mnpn.Azayaka", "com.gaosun.eul", "com.pointum.hazeover", "net.matthewpalmer.Vanilla", "com.dwarvesv.minimalbar", "com.bjango.istatmenus.status"]
 
-    var statusItem: NSStatusItem!
+    var statusItem: NSStatusItem?
     var menu = NSMenu()
     let info = NSMenuItem(title: "One moment, waiting on update".local, action: nil, keyEquivalent: "")
     let noneAvailable = NSMenuItem(title: "None available".local, action: nil, keyEquivalent: "")
@@ -53,8 +53,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
     // new recorder
     var recordingOutput: Any? // wow this is mega jank, this will hold an SCRecordingOutput but it's only a thing on sequoia
     // legacy recorder
-    var vW: AVAssetWriter!
-    var vwInput, awInput, micInput: AVAssetWriterInput!
+    var vW: AVAssetWriter?
+    var vwInput: AVAssetWriterInput?
+    var awInput: AVAssetWriterInput?
+    var micInput: AVAssetWriterInput?
     let audioEngine = AVAudioEngine()
     var startTime: Date?
 
@@ -92,7 +94,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
         // create a menu bar item
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         updateIcon()
-        statusItem.menu = menu
+        statusItem?.menu = menu
         menu.minimumWidth = 250
         Task { await updateAvailableContent(buildMenu: true) }
         
