@@ -146,6 +146,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
     }
 
     func updateAvailableContent(buildMenu: Bool) async -> Bool { // returns status of getting content from SCK
+        if !CGPreflightScreenCaptureAccess() {
+            availableContent = nil
+            DispatchQueue.main.async {
+                if buildMenu {
+                    self.createMenu()
+                }
+            }
+            return false
+        }
         do {
             availableContent = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         } catch {
