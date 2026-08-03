@@ -86,10 +86,16 @@ extension AppDelegate {
         }
 
         if streamType != .systemaudio {
-            if vW != nil && vW?.status == .writing, startTime == nil {
+            let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            guard pts.isValid && !pts.isIndefinite else { return }
+
+            objc_sync_enter(self)
+            if let writer = vW, writer.status == .writing, startTime == nil {
                 startTime = Date.now
-                vW?.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                writer.startSession(atSourceTime: pts)
             }
+            objc_sync_exit(self)
+
             guard startTime != nil else { return }
         }
 
