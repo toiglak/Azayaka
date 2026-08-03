@@ -2,8 +2,6 @@
 //  AppDelegate.swift
 //  Azayaka
 //
-//  Created by Martin Persson on 2022-12-25.
-//
 
 import AVFoundation
 import AVFAudio
@@ -26,18 +24,14 @@ struct Azayaka: App {
     }
 }
 
-class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOutput {
-    var stream: SCStream?
-    var filePath: String?
-    var audioFile: AVAudioFile?
-    var audioSettings: [String : Any] = [:]
+@MainActor
+class AppDelegate: NSObject, NSApplicationDelegate {
     var availableContent: SCShareableContent?
     var updateTimer: Timer?
-    var recordMic = false
 
-    var screen: SCDisplay?
-    var window: SCWindow?
-    var streamType: StreamType?
+    var currentScreen: SCDisplay?
+    var currentWindow: SCWindow?
+    var currentStreamType: StreamType?
 
     let excludedWindows = ["com.apple.dock", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.systemuiserver", "com.apple.WindowManager", "dev.mnpn.Azayaka", "com.gaosun.eul", "com.pointum.hazeover", "net.matthewpalmer.Vanilla", "com.dwarvesv.minimalbar", "com.bjango.istatmenus.status"]
 
@@ -49,24 +43,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
     let ud = UserDefaults.standard
     let UpdateHandler = Updates()
 
-    var useSystemRecorder = false
-    // new recorder
-    var recordingOutput: Any? // wow this is mega jank, this will hold an SCRecordingOutput but it's only a thing on sequoia
-    // legacy recorder
-    var vW: AVAssetWriter?
-    var vwInput: AVAssetWriterInput?
-    var awInput: AVAssetWriterInput?
-    var micInput: AVAssetWriterInput?
-    let audioEngine = AVAudioEngine()
-    var startTime: Date?
-
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         lazy var userDesktop = (NSSearchPathForDirectoriesInDomains(.desktopDirectory, .userDomainMask, true) as [String]).first!
 
-        // the `com.apple.screencapture` domain has the user set path for where they want to store screenshots or videos
         let saveDirectory = (UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location") ?? userDesktop) as NSString
 
-        ud.register( // default defaults (used if not set)
+        ud.register(
             defaults: [
                 Preferences.kFrameRate: 60,
                 Preferences.kHighResolution: true,
@@ -91,7 +73,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
                 Preferences.kSystemRecorder: false
             ]
         )
-        // create a menu bar item
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         updateIcon()
         statusItem?.menu = menu
@@ -103,7 +85,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             if let error = error { print("Notification authorisation denied: \(error.localizedDescription)") }
         }
 
-        NotificationCenter.default.addObserver( // update the content & menu when a display device has changed
+        NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: NSApplication.shared,
             queue: OperationQueue.main
@@ -111,7 +93,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             Task { await updateAvailableContent(buildMenu: true) }
         }
 
-        NotificationCenter.default.addObserver( // refresh content when user returns to app (e.g. after granting permissions)
+        NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: OperationQueue.main
@@ -125,27 +107,30 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
             forName: NSWorkspace.willPowerOffNotification,
             object: nil,
             queue: OperationQueue.main
-        ) { [weak self] _ in
-            self?.stopRecording()
+        ) { _ in
+            Task { @MainActor in
+                await RecordingService.shared.stopRecording()
+            }
         }
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification,
             object: nil,
             queue: OperationQueue.main
-        ) { [weak self] _ in
-            self?.stopRecording()
+        ) { _ in
+            Task { @MainActor in
+                await RecordingService.shared.stopRecording()
+            }
         }
 
-
-        #if !DEBUG // no point in checking for updates if we're not on a release
+        #if !DEBUG
         if ud.bool(forKey: Preferences.kUpdateCheck) {
             UpdateHandler.checkForUpdates()
         }
         #endif
     }
 
-    func updateAvailableContent(buildMenu: Bool) async -> Bool { // returns status of getting content from SCK
+    func updateAvailableContent(buildMenu: Bool) async -> Bool {
         if !CGPreflightScreenCaptureAccess() {
             availableContent = nil
             DispatchQueue.main.async {
@@ -176,7 +161,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
         return true
     }
 
-
     @objc func openScreenCapturePermissions() {
         if !CGRequestScreenCaptureAccess() {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
@@ -187,16 +171,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, SCStreamDelegate, SCStreamOu
         }
     }
 
-
-
     func copyToClipboard(_ content: [any NSPasteboardWriting]) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects(content)
     }
 
     func applicationWillTerminate(_ aNotification: Notification) {
-        if stream != nil {
-            stopRecording()
+        if RecordingService.shared.isRecording {
+            Task { @MainActor in
+                await RecordingService.shared.stopRecording()
+            }
         }
     }
 

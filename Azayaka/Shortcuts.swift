@@ -33,7 +33,7 @@ final class AppState: ObservableObject {
             appDelegate.allowShortcuts(true)
             return
         }
-        if appDelegate.stream == nil {
+        if !RecordingService.shared.isRecording {
             let menuItem = NSMenuItem() // this will be our sender, which includes details about which content it is we want to record
             menuItem.identifier = NSUserInterfaceItemIdentifier(type)
             if type == "display" {
@@ -62,6 +62,7 @@ final class AppState: ObservableObject {
     }
 }
 
+@MainActor
 extension AppDelegate {
     func allowShortcuts(_ allow: Bool) {
         if allow {

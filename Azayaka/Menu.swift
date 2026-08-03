@@ -9,13 +9,14 @@ import ScreenCaptureKit
 import ServiceManagement
 import KeyboardShortcuts
 
+@MainActor
 extension AppDelegate: NSMenuDelegate {
     func createMenu() {
         menu.removeAllItems()
         menu.delegate = self
 
         guard let availableContent = availableContent else {
-            if streamType == nil { // not recording
+            if !RecordingService.shared.isRecording {
                 let infoItem = NSMenuItem(title: "Azayaka requires screen recording permissions.".local, action: #selector(openScreenCapturePermissions), keyEquivalent: "")
                 infoItem.target = self
                 menu.addItem(infoItem)
@@ -25,15 +26,15 @@ extension AppDelegate: NSMenuDelegate {
             return
         }
 
-        if streamType != nil { // recording?
+        if RecordingService.shared.isRecording {
 
             var typeText = ""
-            if screen != nil {
-                let fallbackName = String(format: "Display %lld".local, (availableContent.displays.firstIndex(where: { $0.displayID == screen?.displayID }) ?? -1)+1)
+            if currentScreen != nil {
+                let fallbackName = String(format: "Display %lld".local, (availableContent.displays.firstIndex(where: { $0.displayID == currentScreen?.displayID }) ?? -1)+1)
 
-                typeText = NSScreen.screens.first(where: { $0.displayID == screen?.displayID })?.localizedName ?? fallbackName
-            } else if window != nil {
-                typeText = window?.owningApplication?.applicationName.uppercased() ?? "A window".local
+                typeText = NSScreen.screens.first(where: { $0.displayID == currentScreen?.displayID })?.localizedName ?? fallbackName
+            } else if currentWindow != nil {
+                typeText = currentWindow?.owningApplication?.applicationName.uppercased() ?? "A window".local
             } else {
                 typeText = "System Audio".local
             }
@@ -92,9 +93,9 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func updateMenu() {
-        if streamType != nil { // recording?
+        if RecordingService.shared.isRecording {
             updateIcon()
-            info.attributedTitle = NSAttributedString(string: String(format: "Duration: %@\nFile size: %@".local, arguments: [getRecordingLength(), getRecordingSize()]))
+            info.attributedTitle = NSAttributedString(string: String(format: "Duration: %@\nFile size: %@".local, arguments: [RecordingService.shared.getRecordingLength(), RecordingService.shared.getRecordingSize()]))
         }
     }
 
@@ -181,7 +182,7 @@ extension AppDelegate: NSMenuDelegate {
         imageAttachment.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: "window icon".local)
         let imageString = NSAttributedString(attachment: imageAttachment)
 
-        let str = NSAttributedString(string: " " + (window.title ?? "No title".local))//, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor])
+        let str = NSAttributedString(string: " " + (window.title ?? "No title".local))
 
         let output = NSMutableAttributedString()
         output.append(imageString)
@@ -211,7 +212,7 @@ extension AppDelegate: NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         allowShortcuts(false) // as per documentation - https://github.com/sindresorhus/KeyboardShortcuts/blob/main/Sources/KeyboardShortcuts/NSMenuItem%2B%2B.swift#L47
-        if streamType == nil { // not recording
+        if !RecordingService.shared.isRecording {
             Task { await updateAvailableContent(buildMenu: false) }
             createMenu()
         }
@@ -223,8 +224,8 @@ extension AppDelegate: NSMenuDelegate {
 
     func updateIcon() {
         if let button = statusItem?.button {
-            let iconView = NSHostingView(rootView: MenuBar(recordingStatus: self.streamType != nil, recordingLength: getRecordingLength()))
-            iconView.frame = NSRect(x: 0, y: 1, width: self.streamType != nil ? 72 : 33, height: 20)
+            let iconView = NSHostingView(rootView: MenuBar(recordingStatus: RecordingService.shared.isRecording, recordingLength: RecordingService.shared.getRecordingLength()))
+            iconView.frame = NSRect(x: 0, y: 1, width: RecordingService.shared.isRecording ? 72 : 33, height: 20)
             button.subviews = [iconView]
             button.frame = iconView.frame
             button.setAccessibilityLabel("Azayaka")
