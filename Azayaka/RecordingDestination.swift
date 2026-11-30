@@ -5,62 +5,61 @@ struct RecordingDestination {
     let stagingURL: URL
 
     private let directory: URL
-    private let stagingDirectory: URL
     private let name: String
     private let fileExtension: String
 
-    init(directory: URL, name: String, fileExtension: String) throws {
+    init(directory: URL, name: String, fileExtension: String) {
         self.directory = directory
-        self.name = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\0", with: "-")
+        let cleanName = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\0", with: "-")
+        self.name = cleanName.isEmpty ? "Recording" : cleanName
         self.fileExtension = fileExtension
-        let stagingDirectory = directory.appendingPathComponent("Azayaka In Progress \(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: false)
-        self.stagingDirectory = stagingDirectory
-        stagingURL = stagingDirectory.appendingPathComponent("Recording").appendingPathExtension(fileExtension)
+
+        var index = 1
+        while true {
+            let candidate = Self.makeURL(directory: directory, name: self.name, nameSuffix: "-partial", index: index, fileExtension: fileExtension)
+            if !FileManager.default.fileExists(atPath: candidate.path) {
+                stagingURL = candidate
+                return
+            }
+            index += 1
+        }
     }
 
     func publish() throws -> URL {
-        try moveStagedRecording(nameSuffix: "")
-    }
-
-    func preservePartial() -> URL? {
-        let fileManager = FileManager.default
-        do {
-            let attributes = try fileManager.attributesOfItem(atPath: stagingURL.path)
-            if let size = attributes[.size] as? NSNumber, size.int64Value > 0 {
-                return (try? moveStagedRecording(nameSuffix: " (Partial)")) ?? stagingURL
-            }
-        } catch {
-            // A writer that failed before creating the file leaves an empty staging directory.
-            if fileManager.fileExists(atPath: stagingURL.path) { return stagingURL }
-        }
-        discardStaging()
-        return nil
-    }
-
-    func discardStaging() {
-        try? FileManager.default.removeItem(at: stagingDirectory)
-    }
-
-    private func moveStagedRecording(nameSuffix: String) throws -> URL {
         var index = 1
         while true {
-            let suffix = nameSuffix + (index == 1 ? "" : " (\(index))") + "." + fileExtension
-            var availableBytes = Int(NAME_MAX) - suffix.utf8.count
-            let stem = name.prefix { character in
-                availableBytes -= String(character).utf8.count
-                return availableBytes >= 0
-            }
-            let target = directory.appendingPathComponent((stem.isEmpty ? "Recording" : String(stem)) + suffix)
+            let target = Self.makeURL(directory: directory, name: name, nameSuffix: "", index: index, fileExtension: fileExtension)
             // Check for collisions atomically with the rename, including files
             // created after recording started or by another app instance.
             if renamex_np(stagingURL.path, target.path, UInt32(RENAME_EXCL)) == 0 {
-                discardStaging()
                 return target
             }
             let error = POSIXErrorCode(rawValue: errno) ?? .EIO
             guard error == .EEXIST else { throw POSIXError(error) }
             index += 1
         }
+    }
+
+    func preservePartial() -> URL? {
+        if let size = (try? FileManager.default.attributesOfItem(atPath: stagingURL.path)[.size]) as? NSNumber,
+           size.int64Value > 0 {
+            return stagingURL
+        }
+        discardStaging()
+        return nil
+    }
+
+    func discardStaging() {
+        try? FileManager.default.removeItem(at: stagingURL)
+    }
+
+    private static func makeURL(directory: URL, name: String, nameSuffix: String, index: Int, fileExtension: String) -> URL {
+        let suffix = nameSuffix + (index == 1 ? "" : " (\(index))") + "." + fileExtension
+        var availableBytes = Int(NAME_MAX) - suffix.utf8.count
+        let stem = name.prefix { character in
+            availableBytes -= String(character).utf8.count
+            return availableBytes >= 0
+        }
+        return directory.appendingPathComponent((stem.isEmpty ? "Recording" : String(stem)) + suffix)
     }
 }

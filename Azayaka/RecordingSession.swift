@@ -21,7 +21,7 @@ final class RecordingSession {
     private let engine: RecordingEngine
     private var started = false
 
-    init(request: RecordingRequest, directory: URL, onFailure: @escaping RecordingFailureHandler) throws {
+    init(request: RecordingRequest, directory: URL, onFailure: @escaping RecordingFailureHandler) {
         let target = request.target
         let settings = request.settings
         let audioOnly = target.audioOnly
@@ -46,7 +46,7 @@ final class RecordingSession {
         configuration.sampleRate = RecordingSettings.sampleRate
         configuration.channelCount = RecordingSettings.channelCount
 
-        destination = try RecordingDestination(
+        destination = RecordingDestination(
             directory: directory,
             name: settings.recordingName(at: Date()),
             fileExtension: audioOnly ? settings.audioFileExtension : settings.videoFormat.rawValue

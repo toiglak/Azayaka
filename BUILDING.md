@@ -4,8 +4,8 @@ This document provides instructions for compiling Azayaka locally and handling m
 
 ## Requirements
 
-- **macOS**: 13.0 or higher
-- **Xcode**: 14.0 or higher (with Swift 5.7+)
+- **Deployment target**: macOS 13.0 or later
+- **Build tools**: Xcode 16 or later with the macOS 15 SDK or newer
 
 ---
 
@@ -20,6 +20,18 @@ xcodebuild -scheme Azayaka -configuration Debug CODE_SIGN_IDENTITY="" CODE_SIGNI
 ```bash
 xcodebuild -scheme Azayaka -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
 ```
+
+## Recording regression tests
+
+```bash
+Tests/run.sh
+```
+
+The tests compile with the macOS SDK and run without granting screen recording permission. They cover filename collisions, preservation of partial files, stopping during startup, uneven video timestamps, and a recording that ends on a static frame. GitHub Actions runs the unsigned Xcode build and this suite on macOS.
+
+## Finding interrupted recordings
+
+Successful recordings appear under their final name in the selected destination. While recording, or if a save fails or Azayaka is force-quit, output is written to a file ending in `-partial` in the same destination. A video with committed fragments may be playable up to the last complete fragment.
 
 ---
 

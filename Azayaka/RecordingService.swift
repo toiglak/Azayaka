@@ -62,7 +62,7 @@ final class RecordingService {
 
         var started = false
         do {
-            let session = try RecordingSession(request: request, directory: directory) { [weak attempt] error in
+            let session = RecordingSession(request: request, directory: directory) { [weak attempt] error in
                 attempt?.requestStop(error: error)
             }
             self.session = session
