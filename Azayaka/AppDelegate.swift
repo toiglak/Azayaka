@@ -3,17 +3,13 @@
 //  Azayaka
 //
 
-import AVFoundation
-import AVFAudio
 import Cocoa
-import KeyboardShortcuts
 import ScreenCaptureKit
 import UserNotifications
 import SwiftUI
 
 @main
 struct Azayaka: App {
-    @StateObject private var appState = AppState()
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     var body: some Scene {
@@ -29,9 +25,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var availableContent: SCShareableContent?
     var updateTimer: Timer?
 
-    var currentScreen: SCDisplay?
-    var currentWindow: SCWindow?
-    var currentStreamType: StreamType?
+    private(set) var terminationPending = false
 
     let excludedWindows = ["com.apple.dock", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.systemuiserver", "com.apple.WindowManager", "dev.mnpn.Azayaka", "com.gaosun.eul", "com.pointum.hazeover", "net.matthewpalmer.Vanilla", "com.dwarvesv.minimalbar", "com.bjango.istatmenus.status"]
 
@@ -39,7 +33,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var menu = NSMenu()
     let info = NSMenuItem(title: "One moment, waiting on update".local, action: nil, keyEquivalent: "")
     let noneAvailable = NSMenuItem(title: "None available".local, action: nil, keyEquivalent: "")
-    let preferences = NSWindow()
     let ud = UserDefaults.standard
     let UpdateHandler = Updates()
 
@@ -74,6 +67,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ]
         )
 
+        registerShortcuts()
+        RecordingService.shared.onStateChange = { [weak self] in
+            self?.updateIcon()
+            self?.createMenu()
+        }
+        RecordingService.shared.onRecordingSaved = { [weak self] url, copied in
+            if copied { self?.copyToClipboard([url as NSURL]) }
+            self?.sendRecordingFinishedNotification(fileURL: url, copied: copied)
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         updateIcon()
         statusItem?.menu = menu
@@ -97,9 +99,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: OperationQueue.main
-        ) { [self] _ -> Void in
-            if availableContent == nil {
-                Task { await updateAvailableContent(buildMenu: true) }
+        ) { [weak self] _ in
+            Task { @MainActor in
+                if let self, self.availableContent == nil {
+                    await self.updateAvailableContent(buildMenu: true)
+                }
             }
         }
 
@@ -130,14 +134,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    @discardableResult
     func updateAvailableContent(buildMenu: Bool) async -> Bool {
+        defer { if buildMenu { createMenu() } }
         if !CGPreflightScreenCaptureAccess() {
             availableContent = nil
-            DispatchQueue.main.async {
-                if buildMenu {
-                    self.createMenu()
-                }
-            }
             return false
         }
         do {
@@ -145,18 +146,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             availableContent = nil
             print("Failed to fetch available content: ".local, error.localizedDescription)
-            DispatchQueue.main.async {
-                if buildMenu {
-                    self.createMenu()
-                }
-            }
             return false
-        }
-        DispatchQueue.main.async {
-            if buildMenu {
-                self.createMenu()
-            }
-            self.refreshWindows(frontOnly: self.ud.bool(forKey: Preferences.kFrontApp))
         }
         return true
     }
@@ -176,19 +166,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSPasteboard.general.writeObjects(content)
     }
 
-    func applicationWillTerminate(_ aNotification: Notification) {
-        if RecordingService.shared.isRecording {
-            Task { @MainActor in
-                await RecordingService.shared.stopRecording()
-            }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if terminationPending { return .terminateCancel }
+        guard RecordingService.shared.isBusy else { return .terminateNow }
+        terminationPending = true
+        Task { @MainActor in
+            await RecordingService.shared.stopRecording()
+            terminationPending = false
+            sender.terminate(self)
         }
+        // AppKit's deferred termination runs a modal loop that can block main-actor work.
+        // Finish on the normal run loop before asking AppKit to quit again.
+        return .terminateCancel
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         return true
     }
-}
-
-extension String {
-    var local: String { return NSLocalizedString(self, comment: "") }
 }

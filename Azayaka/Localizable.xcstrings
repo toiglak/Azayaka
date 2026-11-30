@@ -53,6 +53,9 @@
     "60" : {
       "shouldTranslate" : false
     },
+    "A partial recording was kept.\n%@" : {
+      "extractionState" : "manual"
+    },
     "A window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1217,6 +1220,9 @@
         }
       }
     },
+    "Saving recording…" : {
+      "extractionState" : "manual"
+    },
     "Select output directory" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1251,6 +1257,9 @@
           }
         }
       }
+    },
+    "Show in Finder" : {
+      "extractionState" : "manual"
     },
     "Show mouse cursor" : {
       "extractionState" : "manual",
@@ -1300,6 +1309,9 @@
           }
         }
       }
+    },
+    "Starting recording…" : {
+      "extractionState" : "manual"
     },
     "Stop Recording" : {
       "extractionState" : "manual",

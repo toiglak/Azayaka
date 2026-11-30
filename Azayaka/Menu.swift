@@ -15,44 +15,42 @@ extension AppDelegate: NSMenuDelegate {
         menu.removeAllItems()
         menu.delegate = self
 
-        guard let availableContent = availableContent else {
-            if !RecordingService.shared.isRecording {
+        updateTimer?.invalidate()
+        updateTimer = nil
+
+        let service = RecordingService.shared
+        switch service.state {
+        case .countdown:
+            menu.addItem(NSMenuItemWithIcon(icon: "chevron.forward.2", title: "Skip countdown".local, action: #selector(skipCountdown)))
+            menu.addItem(NSMenuItemWithIcon(icon: "xmark", title: "Cancel".local, action: #selector(stopRecording)))
+        case .preparing:
+            menu.addItem(header("Starting recording…".local))
+            menu.addItem(NSMenuItem(title: "Stop Recording".local, action: #selector(stopRecording), keyEquivalent: ""))
+        case .stopping:
+            menu.addItem(header("Saving recording…".local))
+        case .recording:
+            if let target = service.targetName {
+                menu.addItem(header(String(format: "Recording %@".local, target), size: 12))
+            }
+            menu.addItem(NSMenuItem(title: "Stop Recording".local, action: #selector(stopRecording), keyEquivalent: ""))
+            menu.addItem(NSMenuItem.separator())
+            menu.addItem(info)
+
+            let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateMenu() }
+            }
+            updateTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+            updateMenu()
+        case .idle:
+            guard let availableContent else {
                 let infoItem = NSMenuItem(title: "Azayaka requires screen recording permissions.".local, action: #selector(openScreenCapturePermissions), keyEquivalent: "")
                 infoItem.target = self
                 menu.addItem(infoItem)
                 addMenuFooter(toMenu: menu)
                 statusItem?.menu = menu
+                return
             }
-            return
-        }
-
-        if RecordingService.shared.isRecording {
-
-            var typeText = ""
-            if currentScreen != nil {
-                let fallbackName = String(format: "Display %lld".local, (availableContent.displays.firstIndex(where: { $0.displayID == currentScreen?.displayID }) ?? -1)+1)
-
-                typeText = NSScreen.screens.first(where: { $0.displayID == currentScreen?.displayID })?.localizedName ?? fallbackName
-            } else if currentWindow != nil {
-                typeText = currentWindow?.owningApplication?.applicationName.uppercased() ?? "A window".local
-            } else {
-                typeText = "System Audio".local
-            }
-            menu.addItem(header(String(format: "Recording %@".local, typeText), size: 12))
-
-            menu.addItem(NSMenuItem(title: "Stop Recording".local, action: #selector(stopRecording), keyEquivalent: ""))
-            menu.addItem(NSMenuItem.separator())
-            menu.addItem(info)
-
-            // while recording, keep a timer which updates the menu's stats
-            updateTimer?.invalidate()
-            let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-                self.updateMenu()
-            }
-            updateTimer = timer
-            RunLoop.current.add(timer, forMode: .common) // required to have the menu update while open
-            updateTimer?.fire()
-        } else {
             menu.addItem(header("Audio-only".local))
 
             let audio = NSMenuItem(title: "System Audio".local, action: #selector(prepRecord), keyEquivalent: "")
@@ -63,7 +61,7 @@ extension AppDelegate: NSMenuDelegate {
 
             for (i, display) in availableContent.displays.enumerated() {
 
-                let screenName = NSScreen.screens.first(where: { $0.displayID == display.displayID })?.localizedName ?? String(format: "Display %lld".local, "\(i+1)")
+                let screenName = NSScreen.screens.first(where: { $0.displayID == display.displayID })?.localizedName ?? String(format: "Display %lld".local, Int64(i + 1))
                 let displayItem = NSMenuItem(title: "Unknown Display".local, action: #selector(prepRecord), keyEquivalent: "")
                 let displayName = screenName + (display.displayID == CGMainDisplayID() ? " (Main)".local : "") + " "
                 let displayNameStr = NSMutableAttributedString(string: displayName)
@@ -84,8 +82,8 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(NSMenuItem.separator())
             menu.addItem(header("Windows".local))
 
-            noneAvailable.isHidden = true
             menu.addItem(noneAvailable)
+            refreshWindows(frontOnly: ud.bool(forKey: Preferences.kFrontApp))
         }
 
         addMenuFooter(toMenu: menu)
@@ -93,36 +91,18 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func updateMenu() {
-        if RecordingService.shared.isRecording {
+        if case .recording = RecordingService.shared.state {
             updateIcon()
             info.attributedTitle = NSAttributedString(string: String(format: "Duration: %@\nFile size: %@".local, arguments: [RecordingService.shared.getRecordingLength(), RecordingService.shared.getRecordingSize()]))
         }
     }
 
     func refreshWindows(frontOnly: Bool) {
-        noneAvailable.isHidden = true
-        let validWindows = getValidWindows(frontOnly: frontOnly)
-
-        let programIDs = validWindows.compactMap { $0.windowID.description }
-        for window in menu.items.filter({ !programIDs.contains($0.title) && $0.identifier?.rawValue == "window" }) {
-            menu.removeItem(window)
-        }
-
-        if validWindows.isEmpty {
-            noneAvailable.isHidden = false
-            return // nothing to add if no windows exist, so why bother
-        }
-
-        // add valid windows which are not yet in the list
-        let addedItems = menu.items.compactMap { $0.identifier?.rawValue == "window" ? $0.title : "" }
-        for window in validWindows.filter({
-            !addedItems.contains($0.windowID.description) &&
-            ($0.owningApplication?.applicationName ?? "") + ($0.owningApplication?.bundleIdentifier ?? "") != "" // exclude apps which have no name or bundles, like the app for the "Menubar" window
-        }) {
-            newWindow(window: window)
-        }
+        let windows = getValidWindows(frontOnly: frontOnly)
+        noneAvailable.isHidden = !windows.isEmpty
+        for window in windows { newWindow(window: window) }
     }
-    
+
     func getAppIcon(forBundleIdentifier bundleIdentifier: String) -> NSImage? {
         if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) {
             let icon = NSWorkspace.shared.icon(forFile: appURL.path)
@@ -159,9 +139,9 @@ extension AppDelegate: NSMenuDelegate {
                 let subMenu = NSMenu()
                 subMenu.addItem(subMenuItem)
                 app.submenu = subMenu
-                menu.insertItem(app, at: menu.numberOfItems - 4)
+                menu.insertItem(app, at: menu.index(of: noneAvailable))
             } else {
-                menu.insertItem(subMenuItem, at: menu.numberOfItems - 4)
+                menu.insertItem(subMenuItem, at: menu.index(of: noneAvailable))
             }
         }
     }
@@ -212,9 +192,8 @@ extension AppDelegate: NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         allowShortcuts(false) // as per documentation - https://github.com/sindresorhus/KeyboardShortcuts/blob/main/Sources/KeyboardShortcuts/NSMenuItem%2B%2B.swift#L47
-        if !RecordingService.shared.isRecording {
-            Task { await updateAvailableContent(buildMenu: false) }
-            createMenu()
+        if !RecordingService.shared.isBusy {
+            Task { await updateAvailableContent(buildMenu: true) }
         }
     }
     
@@ -224,8 +203,11 @@ extension AppDelegate: NSMenuDelegate {
 
     func updateIcon() {
         if let button = statusItem?.button {
-            let iconView = NSHostingView(rootView: MenuBar(recordingStatus: RecordingService.shared.isRecording, recordingLength: RecordingService.shared.getRecordingLength()))
-            iconView.frame = NSRect(x: 0, y: 1, width: RecordingService.shared.isRecording ? 72 : 33, height: 20)
+            let service = RecordingService.shared
+            let isRecording: Bool
+            if case .recording = service.state { isRecording = true } else { isRecording = false }
+            let iconView = NSHostingView(rootView: MenuBar(recordingStatus: isRecording, recordingLength: service.getRecordingLength()))
+            iconView.frame = NSRect(x: 0, y: 1, width: isRecording ? 72 : 33, height: 20)
             button.subviews = [iconView]
             button.frame = iconView.frame
             button.setAccessibilityLabel("Azayaka")

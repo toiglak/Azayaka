@@ -1,59 +1,73 @@
-//
-//  SystemEngine.swift
-//  Azayaka
-//
-
-import Foundation
-import ScreenCaptureKit
 import AVFoundation
+import ScreenCaptureKit
 
+@available(macOS 15, *)
+@MainActor
 final class SystemEngine: NSObject, RecordingEngine, SCRecordingOutputDelegate {
-    let config: RecordingConfig
-    private(set) var recordingOutput: Any? // SCRecordingOutput on macOS 15+
+    private let configuration = SCRecordingOutputConfiguration()
+    private let onFailure: RecordingFailureHandler
+    private var output: SCRecordingOutput?
+    private var completion: Result<Void, Error>?
+    private var waiter: CheckedContinuation<Void, Error>?
 
-    init(config: RecordingConfig) {
-        self.config = config
+    init(url: URL, fileType: AVFileType, codec: AVVideoCodecType, onFailure: @escaping RecordingFailureHandler) {
+        self.onFailure = onFailure
+        configuration.outputURL = url
+        configuration.outputFileType = fileType
+        configuration.videoCodecType = codec
     }
 
-    func start() async throws {
-        if #available(macOS 15.0, *) {
-            let outputConfig = SCRecordingOutputConfiguration()
-            outputConfig.outputURL = config.fileURL
-            outputConfig.outputFileType = config.fileType
-            outputConfig.videoCodecType = config.videoCodec
+    func prepare(stream: SCStream) async throws {
+        let output = SCRecordingOutput(configuration: configuration, delegate: self)
+        try stream.addRecordingOutput(output)
+        self.output = output
+    }
 
-            let output = SCRecordingOutput(configuration: outputConfig, delegate: self)
-            self.recordingOutput = output
+    func finish(_ end: CaptureEnd, stream: SCStream) async throws {
+        guard let output else { return }
+        switch end {
+        case .notStarted:
+            try stream.removeRecordingOutput(output)
+            return
+        case .stopFailed:
+            if completion == nil {
+                try stream.removeRecordingOutput(output)
+            }
+        case .stopped:
+            break
+        }
+
+        if let completion {
+            try completion.get()
         } else {
-            throw NSError(domain: "Azayaka", code: -1, userInfo: [NSLocalizedDescriptionKey: "System recorder requires macOS 15.0 or later".local])
+            try await withCheckedThrowingContinuation { waiter = $0 }
         }
     }
 
-    func attach(to stream: SCStream) throws {
-        if #available(macOS 15.0, *), let recOutput = recordingOutput as? SCRecordingOutput {
-            try stream.addRecordingOutput(recOutput)
+    var recordedDuration: TimeInterval? {
+        guard let duration = output?.recordedDuration.seconds, duration.isFinite else { return nil }
+        return duration
+    }
+
+    var recordedFileSize: Int64? {
+        output.map { Int64($0.recordedFileSize) }
+    }
+
+    nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
+        Task { @MainActor in complete(with: .success(())) }
+    }
+
+    nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
+        Task { @MainActor in
+            complete(with: .failure(error))
+            onFailure(error)
         }
     }
 
-    func handleSampleBuffer(_ sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        // System recorder handles sample buffers internally via ScreenCaptureKit.
-    }
-
-    func stop() async throws -> URL? {
-        recordingOutput = nil
-        return config.fileURL
-    }
-
-    @available(macOS 15.0, *)
-    var recordedDuration: CMTime {
-        (recordingOutput as? SCRecordingOutput)?.recordedDuration ?? .zero
-    }
-
-    @available(macOS 15.0, *)
-    var recordedFileSize: Int64 {
-        if let recOutput = recordingOutput as? SCRecordingOutput {
-            return Int64(recOutput.recordedFileSize)
-        }
-        return 0
+    private func complete(with result: Result<Void, Error>) {
+        guard completion == nil else { return }
+        completion = result
+        waiter?.resume(with: result)
+        waiter = nil
     }
 }

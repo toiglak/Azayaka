@@ -8,59 +8,6 @@
 import AppKit
 import KeyboardShortcuts
 import ScreenCaptureKit
-import SwiftUI
-
-@MainActor
-final class AppState: ObservableObject {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    init() {
-        KeyboardShortcuts.onKeyDown(for: .recordSystemAudio) { [self] in
-            Task { await toggleRecording(type: "audio") }
-        }
-        KeyboardShortcuts.onKeyDown(for: .recordCurrentDisplay) { [self] in
-            Task { await toggleRecording(type: "display") }
-        }
-        KeyboardShortcuts.onKeyDown(for: .recordCurrentWindow) { [self] in
-            Task { await toggleRecording(type: "window") }
-        }
-    }
-
-    func toggleRecording(type: String) async {
-        appDelegate.allowShortcuts(false)
-        guard CountdownManager.shared.timer == nil else { // cancel a countdown if in progress
-            CountdownManager.shared.finishCountdown(startRecording: false)
-            appDelegate.allowShortcuts(true)
-            return
-        }
-        if !RecordingService.shared.isRecording {
-            let menuItem = NSMenuItem() // this will be our sender, which includes details about which content it is we want to record
-            menuItem.identifier = NSUserInterfaceItemIdentifier(type)
-            if type == "display" {
-                if let currentDisplayID = appDelegate.getScreenWithMouse()?.displayID { // use display with mouse on it
-                    menuItem.title = currentDisplayID.description
-                } else if let firstDisplayID = appDelegate.availableContent?.displays.first?.displayID.description { // fall back to first available display
-                    menuItem.title = firstDisplayID
-                } else {
-                    appDelegate.allowShortcuts(true)
-                    return
-                }
-
-            } else if type == "window" {
-                if let windowID = await appDelegate.getFocusedWindowID() {
-                    menuItem.title = windowID.description
-                } else {
-                    // todo: relay lack of windows to user
-                    appDelegate.allowShortcuts(true)
-                    return
-                }
-            }
-            appDelegate.prepRecord(menuItem)
-        } else {
-            appDelegate.stopRecording()
-        }
-    }
-}
 
 @MainActor
 extension AppDelegate {
@@ -74,19 +21,20 @@ extension AppDelegate {
 
     // a ScreenCaptureKit implementation does not work correctly, is it the order of the returned windows perhaps?
     // optionOnScreenOnly mentions "Windows are returned in order from front to back", which might be the magic here.
-    func getFocusedWindowID() async -> CGWindowID? {
+    func getFocusedWindow() async -> SCWindow? {
         guard let frontAppPID = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         guard frontAppPID != ProcessInfo.processInfo.processIdentifier else { return nil }
         guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: AnyObject]] else { return nil }
 
         guard await updateAvailableContent(buildMenu: false) else { return nil } // to make sure we've got the latest content for getValidWindows
 
+        let availableWindows = getValidWindows(frontOnly: false)
         for windowInfo in windowList {
             if let windowPID = windowInfo["kCGWindowOwnerPID"] as? pid_t,
                let windowID = windowInfo["kCGWindowNumber"] as? CGWindowID,
                windowPID == frontAppPID,
-               getValidWindows(frontOnly: false).contains(where: { $0.windowID == windowID }) { // make sure this window is available
-                return windowID
+               let window = availableWindows.first(where: { $0.windowID == windowID }) {
+                return window
             }
         }
 
@@ -112,4 +60,53 @@ extension AppDelegate {
                     || (frontAppId == app.processID))
         }
     }
+}
+
+extension AppDelegate {
+    private enum RecordingShortcut {
+        case display, window, audio
+    }
+
+    func registerShortcuts() {
+        KeyboardShortcuts.onKeyDown(for: .recordSystemAudio) { [weak self] in
+            Task { await self?.toggleRecording(.audio) }
+        }
+        KeyboardShortcuts.onKeyDown(for: .recordCurrentDisplay) { [weak self] in
+            Task { await self?.toggleRecording(.display) }
+        }
+        KeyboardShortcuts.onKeyDown(for: .recordCurrentWindow) { [weak self] in
+            Task { await self?.toggleRecording(.window) }
+        }
+    }
+
+    private func toggleRecording(_ shortcut: RecordingShortcut) async {
+        if RecordingService.shared.isBusy {
+            await RecordingService.shared.stopRecording()
+            return
+        }
+
+        allowShortcuts(false)
+        defer { allowShortcuts(true) }
+        let target: RecordingTarget
+        switch shortcut {
+        case .audio:
+            guard let display = availableContent?.displays.first else { return }
+            target = .systemAudio(display)
+        case .display:
+            guard let displays = availableContent?.displays, let first = displays.first else { return }
+            let displayID = getScreenWithMouse()?.displayID
+            target = .display(displays.first(where: { $0.displayID == displayID }) ?? first)
+        case .window:
+            guard let window = await getFocusedWindow() else { return }
+            target = .window(window)
+        }
+        guard let content = availableContent else { return }
+        startRecording(target, content: content)
+    }
+}
+
+extension KeyboardShortcuts.Name {
+    static let recordSystemAudio = Self("recordSystemAudio")
+    static let recordCurrentWindow = Self("recordCurrentWindow")
+    static let recordCurrentDisplay = Self("recordCurrentDisplay")
 }

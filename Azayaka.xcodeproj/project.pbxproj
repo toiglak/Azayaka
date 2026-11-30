@@ -10,7 +10,6 @@
 		170297D62BCD586A0035EB26 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 170297D52BCD586A0035EB26 /* Updates.swift */; };
 		17322D4B2958D07E00185BB6 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17322D4A2958D07E00185BB6 /* AppDelegate.swift */; };
 		17322D4F2958D08000185BB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 17322D4E2958D08000185BB6 /* Assets.xcassets */; };
-		17322D5A2959286100185BB6 /* Processing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17322D592959286100185BB6 /* Processing.swift */; };
 		17322D5C295928BE00185BB6 /* Recording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17322D5B295928BE00185BB6 /* Recording.swift */; };
 		17322D5E295929A000185BB6 /* Menu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17322D5D295929A000185BB6 /* Menu.swift */; };
 		174D79882C6417D7005669BF /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174D79872C6417D7005669BF /* Notifications.swift */; };
@@ -19,11 +18,15 @@
 		17A92A4B2C9383190059E616 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 17A92A4A2C9383190059E616 /* Localizable.xcstrings */; };
 		17BCDC80295BAC9400448A97 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17BCDC7F295BAC9300448A97 /* Types.swift */; };
 		17DBD7C5295B0973005C0690 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DBD7C4295B0973005C0690 /* Preferences.swift */; };
-		17F7E18B2C65097400599CEF /* ClassicProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F7E18A2C65096800599CEF /* ClassicProcessing.swift */; };
 		17F7E2012C65097400599001 /* ClassicAssetWriterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F7E2012C65096800599001 /* ClassicAssetWriterEngine.swift */; };
 		17F7E2022C65097400599002 /* SystemEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F7E2022C65096800599002 /* SystemEngine.swift */; };
 		17F7E2032C65097400599003 /* AudioFileEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F7E2032C65096800599003 /* AudioFileEngine.swift */; };
 		17F7E2042C65097400599004 /* RecordingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F7E2042C65096800599004 /* RecordingService.swift */; };
+		CD031A22DE60000000100001 /* RecordingAttempt.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD031A22DE60000000200001 /* RecordingAttempt.swift */; };
+		CD031A22DE60000000100002 /* RecordingDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD031A22DE60000000200002 /* RecordingDestination.swift */; };
+		CD031A22DE60000000100003 /* RecordingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD031A22DE60000000200003 /* RecordingEngine.swift */; };
+		CD031A22DE60000000100004 /* RecordingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD031A22DE60000000200004 /* RecordingSession.swift */; };
+		CD031A22DE60000000100005 /* RecordingSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD031A22DE60000000200005 /* RecordingSettings.swift */; };
 		18B09ABC2BCBA40B005CDC4E /* MenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B09ABB2BCBA40B005CDC4E /* MenuBar.swift */; };
 		7B2603882C0850CD00C47D89 /* Countdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2603872C0850CD00C47D89 /* Countdown.swift */; };
 /* End PBXBuildFile section */
@@ -34,7 +37,6 @@
 		17322D4A2958D07E00185BB6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		17322D4E2958D08000185BB6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		17322D532958D08000185BB6 /* Azayaka.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Azayaka.entitlements; sourceTree = "<group>"; };
-		17322D592959286100185BB6 /* Processing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Processing.swift; sourceTree = "<group>"; };
 		17322D5B295928BE00185BB6 /* Recording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recording.swift; sourceTree = "<group>"; };
 		17322D5D295929A000185BB6 /* Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Menu.swift; sourceTree = "<group>"; };
 		174D79872C6417D7005669BF /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
@@ -42,13 +44,17 @@
 		17A92A4A2C9383190059E616 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		17BCDC7F295BAC9300448A97 /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		17DBD7C4295B0973005C0690 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
-		17F7E18A2C65096800599CEF /* ClassicProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassicProcessing.swift; sourceTree = "<group>"; };
 		18B09ABB2BCBA40B005CDC4E /* MenuBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBar.swift; sourceTree = "<group>"; };
 		7B2603872C0850CD00C47D89 /* Countdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Countdown.swift; sourceTree = "<group>"; };
 		17F7E2012C65096800599001 /* ClassicAssetWriterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassicAssetWriterEngine.swift; sourceTree = "<group>"; };
 		17F7E2022C65096800599002 /* SystemEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemEngine.swift; sourceTree = "<group>"; };
 		17F7E2032C65096800599003 /* AudioFileEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileEngine.swift; sourceTree = "<group>"; };
 		17F7E2042C65096800599004 /* RecordingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingService.swift; sourceTree = "<group>"; };
+		CD031A22DE60000000200001 /* RecordingAttempt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingAttempt.swift; sourceTree = "<group>"; };
+		CD031A22DE60000000200002 /* RecordingDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingDestination.swift; sourceTree = "<group>"; };
+		CD031A22DE60000000200003 /* RecordingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingEngine.swift; sourceTree = "<group>"; };
+		CD031A22DE60000000200004 /* RecordingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingSession.swift; sourceTree = "<group>"; };
+		CD031A22DE60000000200005 /* RecordingSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,12 +95,15 @@
 				17322D5B295928BE00185BB6 /* Recording.swift */,
 				18B09ABB2BCBA40B005CDC4E /* MenuBar.swift */,
 				174D79872C6417D7005669BF /* Notifications.swift */,
-				17322D592959286100185BB6 /* Processing.swift */,
-				17F7E18A2C65096800599CEF /* ClassicProcessing.swift */,
 				17F7E2012C65096800599001 /* ClassicAssetWriterEngine.swift */,
 				17F7E2022C65096800599002 /* SystemEngine.swift */,
 				17F7E2032C65096800599003 /* AudioFileEngine.swift */,
 				17F7E2042C65096800599004 /* RecordingService.swift */,
+				CD031A22DE60000000200001 /* RecordingAttempt.swift */,
+				CD031A22DE60000000200002 /* RecordingDestination.swift */,
+				CD031A22DE60000000200003 /* RecordingEngine.swift */,
+				CD031A22DE60000000200004 /* RecordingSession.swift */,
+				CD031A22DE60000000200005 /* RecordingSettings.swift */,
 				170297D52BCD586A0035EB26 /* Updates.swift */,
 				17606AEC2C694FE0008A064E /* Shortcuts.swift */,
 				7B2603872C0850CD00C47D89 /* Countdown.swift */,
@@ -184,17 +193,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				174D79882C6417D7005669BF /* Notifications.swift in Sources */,
-				17322D5A2959286100185BB6 /* Processing.swift in Sources */,
 				17DBD7C5295B0973005C0690 /* Preferences.swift in Sources */,
 				17BCDC80295BAC9400448A97 /* Types.swift in Sources */,
 				17322D4B2958D07E00185BB6 /* AppDelegate.swift in Sources */,
 				17606AED2C694FE0008A064E /* Shortcuts.swift in Sources */,
 				17322D5C295928BE00185BB6 /* Recording.swift in Sources */,
-				17F7E18B2C65097400599CEF /* ClassicProcessing.swift in Sources */,
 				17F7E2012C65097400599001 /* ClassicAssetWriterEngine.swift in Sources */,
 				17F7E2022C65097400599002 /* SystemEngine.swift in Sources */,
 				17F7E2032C65097400599003 /* AudioFileEngine.swift in Sources */,
 				17F7E2042C65097400599004 /* RecordingService.swift in Sources */,
+				CD031A22DE60000000100001 /* RecordingAttempt.swift in Sources */,
+				CD031A22DE60000000100002 /* RecordingDestination.swift in Sources */,
+				CD031A22DE60000000100003 /* RecordingEngine.swift in Sources */,
+				CD031A22DE60000000100004 /* RecordingSession.swift in Sources */,
+				CD031A22DE60000000100005 /* RecordingSettings.swift in Sources */,
 				7B2603882C0850CD00C47D89 /* Countdown.swift in Sources */,
 				18B09ABC2BCBA40B005CDC4E /* MenuBar.swift in Sources */,
 				170297D62BCD586A0035EB26 /* Updates.swift in Sources */,

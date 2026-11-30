@@ -7,14 +7,14 @@
 
 import SwiftUI
 
-class CountdownManager: ObservableObject {
+@MainActor
+final class CountdownManager: ObservableObject {
     @Published var countdown: Int = 0
     static let shared = CountdownManager()
     private var countdownWindow: NSWindow?
-    var timer: DispatchSourceTimer?
+    private var timer: Task<Void, Never>?
     private var continuation: CheckedContinuation<Bool, Never>?
 
-    @MainActor
     func showCountdown(_ countdown: Int) async -> Bool { // returns if the countdown completed
         if countdown == 0 || NSEvent.modifierFlags.contains(NSEvent.ModifierFlags.option) { return true } // todo: can't use option to skip when using a keybind
         return await withCheckedContinuation { cont in
@@ -33,27 +33,29 @@ class CountdownManager: ObservableObject {
             let countdownView = NSHostingView(rootView: CountdownView().environmentObject(self))
             countdownWindow?.contentView = countdownView
             if let countdownWindow = countdownWindow { countdownWindow.orderFrontRegardless() }
-            let t = DispatchSource.makeTimerSource()
-            t.schedule(deadline: .now() + 1, repeating: 1.0)
-            t.setEventHandler {
-                Task { @MainActor in
-                    self.countdown -= 1
-                    if self.countdown < 1 {
-                        self.finishCountdown(startRecording: true)
+            timer = Task {
+                while self.countdown > 0 {
+                    do {
+                        try await Task.sleep(for: .seconds(1))
+                    } catch {
+                        return
                     }
+                    guard !Task.isCancelled else { return }
+                    self.countdown -= 1
                 }
+                self.finishCountdown(startRecording: true)
             }
-            t.resume()
-            timer = t
         }
     }
 
-    @objc func finishCountdown(startRecording: Bool = false) {
+    func finishCountdown(startRecording: Bool) {
+        guard let continuation else { return }
+        self.continuation = nil
         timer?.cancel()
         countdownWindow?.close()
         countdownWindow = nil
         timer = nil
-        continuation?.resume(returning: startRecording)
+        continuation.resume(returning: startRecording)
     }
 }
 

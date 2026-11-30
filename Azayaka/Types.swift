@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import KeyboardShortcuts
+import AVFoundation
 
 enum AudioQuality: Int {
     case normal = 128, good = 192, high = 256, extreme = 320
@@ -24,10 +24,6 @@ enum Encoder: String {
     case h264, h265
 }
 
-enum StreamType: Int {
-    case screen, window, systemaudio
-}
-
 enum SettingsTab: String {
     case video, audio, destination, shortcuts, other
 }
@@ -36,67 +32,8 @@ enum OutputDirectoryStatus {
     case valid
     case invalid
 }
-
-enum RecordingState: Equatable {
-    case idle
-    case preparing
-    case recording(startedAt: Date, fileURL: URL)
-    case stopping
-    case failed(error: Error)
-
-    static func == (lhs: RecordingState, rhs: RecordingState) -> Bool {
-        switch (lhs, rhs) {
-        case (.idle, .idle), (.preparing, .preparing), (.stopping, .stopping):
-            return true
-        case (.recording(let lDate, let lURL), .recording(let rDate, let rURL)):
-            return lDate == rDate && lURL == rURL
-        case (.failed(let lErr), .failed(let rErr)):
-            return lErr.localizedDescription == rErr.localizedDescription
-        default:
-            return false
-        }
-    }
-}
-
-struct RecordingConfig {
-    let streamType: StreamType
-    let targetDisplay: SCDisplay?
-    let targetWindow: SCWindow?
-    let fileURL: URL
-    let fileType: AVFileType
-    let videoCodec: AVVideoCodecType
-    let width: Int
-    let height: Int
-    let frameRate: Int
-    let videoQuality: Double
-    let recordMic: Bool
-    let audioSettings: [String: Any]
-    let useSystemRecorder: Bool
-    let hdrEnabled: Bool
-    let showMouse: Bool
-}
-
-import ScreenCaptureKit
-import AVFoundation
-
-protocol RecordingEngine: AnyObject {
-    func start() async throws
-    func handleSampleBuffer(_ sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType)
-    func stop() async throws -> URL?
-}
-
-extension CMSampleBuffer {
-    var asPCMBuffer: AVAudioPCMBuffer? {
-        try? self.withAudioBufferList { audioBufferList, _ -> AVAudioPCMBuffer? in
-            guard let absd = self.formatDescription?.audioStreamBasicDescription else { return nil }
-            guard let format = AVAudioFormat(standardFormatWithSampleRate: absd.mSampleRate, channels: absd.mChannelsPerFrame) else { return nil }
-            return AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: audioBufferList.unsafePointer)
-        }
-    }
-}
-
 extension AVAudioPCMBuffer {
-    var asSampleBuffer: CMSampleBuffer? {
+    func makeSampleBuffer(at presentationTime: CMTime) -> CMSampleBuffer? {
         let asbd = self.format.streamDescription
         var sampleBuffer: CMSampleBuffer? = nil
         var format: CMFormatDescription? = nil
@@ -114,7 +51,7 @@ extension AVAudioPCMBuffer {
 
         var timing = CMSampleTimingInfo(
             duration: CMTime(value: 1, timescale: Int32(asbd.pointee.mSampleRate)),
-            presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+            presentationTimeStamp: presentationTime,
             decodeTimeStamp: .invalid
         )
 
@@ -164,12 +101,6 @@ struct GHRelease: Decodable {
     let tag_name: String
 }
 
-extension KeyboardShortcuts.Name {
-    static let recordSystemAudio = Self("recordSystemAudio")
-    static let recordCurrentWindow = Self("recordCurrentWindow")
-    static let recordCurrentDisplay = Self("recordCurrentDisplay")
-}
-
 // https://stackoverflow.com/a/73232453
 extension utsname {
     static var sMachine: String {
@@ -184,4 +115,8 @@ extension utsname {
     static var isAppleSilicon: Bool {
         sMachine == "arm64"
     }
+}
+
+extension String {
+    var local: String { NSLocalizedString(self, comment: "") }
 }
