@@ -34,15 +34,22 @@ final class ClassicAssetWriterEngine: RecordingEngine {
                     let fpsMultiplier: Double = Double(self.config.frameRate) / 8.0
                     let encoderMultiplier: Double = (self.config.videoCodec == .hevc) ? 0.5 : 0.9
                     let targetBitrate = Double(self.config.width) * Double(self.config.height) * fpsMultiplier * encoderMultiplier * self.config.videoQuality
+                    var compressionSettings: [String: Any] = [
+                        AVVideoAverageBitRateKey: Int(targetBitrate),
+                        AVVideoExpectedSourceFrameRateKey: self.config.frameRate
+                    ]
+                    if self.config.fileType == .mp4 {
+                        // With uneven capture timestamps, reordered frames can require a
+                        // different composition offset shift in a later MP4 fragment.
+                        // AVAssetWriter rejects that fragment instead of finalizing the file.
+                        compressionSettings[AVVideoAllowFrameReorderingKey] = false
+                    }
 
                     let videoSettings: [String: Any] = [
                         AVVideoCodecKey: self.config.videoCodec,
                         AVVideoWidthKey: self.config.width,
                         AVVideoHeightKey: self.config.height,
-                        AVVideoCompressionPropertiesKey: [
-                            AVVideoAverageBitRateKey: Int(targetBitrate),
-                            AVVideoExpectedSourceFrameRateKey: self.config.frameRate
-                        ] as [String: Any]
+                        AVVideoCompressionPropertiesKey: compressionSettings
                     ]
 
                     let vwIn = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
@@ -160,27 +167,25 @@ final class ClassicAssetWriterEngine: RecordingEngine {
 
                 self.isFinished = true
 
-                self.vwInput?.markAsFinished()
-                self.awInput?.markAsFinished()
-
-                if self.config.recordMic {
-                    self.micInput?.markAsFinished()
-                    if #unavailable(macOS 15) {
-                        self.audioEngine.inputNode.removeTap(onBus: 0)
-                        self.audioEngine.stop()
-                    }
+                if #unavailable(macOS 15), self.config.recordMic {
+                    self.audioEngine.inputNode.removeTap(onBus: 0)
+                    self.audioEngine.stop()
                 }
 
                 guard let writer = self.writer else {
-                    continuation.resume(returning: self.config.fileURL)
+                    continuation.resume(returning: nil)
+                    return
+                }
+                guard writer.status == .writing else {
+                    continuation.resume(throwing: writer.error ?? CocoaError(.fileWriteUnknown))
                     return
                 }
 
                 writer.finishWriting {
-                    if let error = writer.error {
-                        continuation.resume(throwing: error)
-                    } else {
+                    if writer.status == .completed {
                         continuation.resume(returning: self.config.fileURL)
+                    } else {
+                        continuation.resume(throwing: writer.error ?? CocoaError(.fileWriteUnknown))
                     }
                 }
             }

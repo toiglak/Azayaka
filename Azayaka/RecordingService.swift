@@ -125,8 +125,13 @@ final class RecordingService: NSObject, ObservableObject, SCStreamDelegate, SCSt
         }
 
         var savedURL: URL? = nil
+        var saveError: Error?
         if let engine = activeEngine {
-            savedURL = try? await engine.stop()
+            do {
+                savedURL = try await engine.stop()
+            } catch {
+                saveError = error
+            }
             self.activeEngine = nil
         }
 
@@ -141,6 +146,9 @@ final class RecordingService: NSObject, ObservableObject, SCStreamDelegate, SCSt
         }
 
         state = withError ? .failed(error: NSError(domain: "Azayaka", code: -1, userInfo: [NSLocalizedDescriptionKey: "Recording failed".local])) : .idle
+        if let saveError {
+            alertRecordingFailure(saveError, whileSaving: true)
+        }
     }
 
     private func cleanupFailedStart() async {
@@ -361,10 +369,15 @@ final class RecordingService: NSObject, ObservableObject, SCStreamDelegate, SCSt
         return false
     }
 
-    private func alertRecordingFailure(_ error: Error) {
+    private func alertRecordingFailure(_ error: Error, whileSaving: Bool = false) {
         let alert = NSAlert()
         alert.messageText = "Capture failed!".local
-        alert.informativeText = String(format: "Couldn't start the recording:\n“%@”\n\nIt is possible that the recording settings, such as HDR or the encoder, are not compatible with your device.\n\nPlease check Azayaka's preferences.".local, error.localizedDescription)
+        if whileSaving {
+            let reason = (error as NSError).localizedFailureReason ?? error.localizedDescription
+            alert.informativeText = String(format: "Couldn't save the full recording:\n“%@”".local, reason)
+        } else {
+            alert.informativeText = String(format: "Couldn't start the recording:\n“%@”\n\nIt is possible that the recording settings, such as HDR or the encoder, are not compatible with your device.\n\nPlease check Azayaka's preferences.".local, error.localizedDescription)
+        }
         alert.addButton(withTitle: "Okay".local)
         alert.alertStyle = .critical
         alert.runModal()
